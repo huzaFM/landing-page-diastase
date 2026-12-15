@@ -1162,8 +1162,16 @@ var elementorFrontendConfig = {"environmentMode":{"edit":false,"wpPreview":false
     var left = grid.scrollLeft + slideRect.left - gridRect.left - grid.clientLeft
       - (grid.clientWidth - slideRect.width) / 2;
     grid.scrollTo({left:left, behavior:'smooth'}); }
+  var timer = null, mouseSobre = false, pressionado = false;
+  function programar(){ clearTimeout(timer); timer = null;
+    if (!mouseSobre && !pressionado) timer = window.setTimeout(function(){ avanzar(); programar(); }, 2000); }
+  grid.addEventListener('pointerenter', function(e){ if (e.pointerType === 'mouse') mouseSobre = true; programar(); });
+  grid.addEventListener('pointerleave', function(e){ if (e.pointerType === 'mouse') mouseSobre = false; programar(); });
+  grid.addEventListener('pointerdown', function(){ pressionado = true; programar(); });
+  window.addEventListener('pointerup', function(){ pressionado = false; programar(); });
+  window.addEventListener('pointercancel', function(){ pressionado = false; programar(); });
   grid.addEventListener('scroll', function(){ requestAnimationFrame(activo); });
-  window.setInterval(avanzar, 2000);
+  programar();
   window.addEventListener('load', function(){ setTimeout(pintar, 50); }); window.addEventListener('resize', pintar);
 })();
 </script>
