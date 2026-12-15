@@ -194,8 +194,10 @@ body.ur-on{padding-bottom:70px}
 .ur-testi{background:#FFF7ED;padding:40px 16px;font-family:Poppins,Arial,sans-serif}
 .ur-testi .ur-in{max-width:960px;margin:0 auto;text-align:center}
 .ur-testi h3{font-family:Poppins,Arial,sans-serif!important;font-size:26px;font-weight:800;color:#0F766E;margin:0 0 20px}
-.ur-testi-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;align-items:start}
-.ur-testi-grid figure{margin:0;background:#fff;border-radius:16px;padding:10px;box-shadow:0 4px 14px rgba(0,0,0,.12)}
+.ur-testi-grid{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:16px;align-items:start;padding:4px 16px 10px;
+  margin:0 -16px;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+.ur-testi-grid::-webkit-scrollbar{display:none}
+.ur-testi-grid figure{flex:0 0 calc(50% - 8px);scroll-snap-align:center;margin:0;background:#fff;border-radius:16px;padding:10px;box-shadow:0 4px 14px rgba(0,0,0,.12)}
 .ur-testi-grid img{width:100%;height:auto;border-radius:10px;display:block}
 .ur-slot.vacio{display:none}
 .ur-testi.vacio-todo{display:none}
@@ -206,17 +208,14 @@ body.ur-preview .ur-slot.vacio img{display:none}
 body.ur-preview .ur-slot.vacio::after{content:"Espacio para print original";color:#0F766E;font-weight:700;font-size:15px}
 body.ur-preview .ur-testi.vacio-todo{display:block}
 /* Carrusel deslizable en el celular, cuadrícula 2x2 en la computadora */
-.ur-hint{display:none;font-size:13px;color:#6B7280;margin:-8px 0 10px}
-.ur-dots{display:none;justify-content:center;gap:6px;margin-top:10px}
+.ur-hint{display:block;font-size:13px;color:#6B7280;margin:-8px 0 10px}
+.ur-dots{display:flex;justify-content:center;gap:6px;margin-top:10px}
 .ur-dots span{width:8px;height:8px;border-radius:50%;background:#CBD5E1;transition:background .2s}
 .ur-dots span.on{background:#0D9488}
-@media (min-width:768px){.ur-testi-grid{grid-template-columns:repeat(2,1fr);max-width:820px;margin:0 auto}}
+@media (min-width:768px){.ur-testi-grid{max-width:820px;margin:0 auto}}
 @media (max-width:767px){
-  .ur-testi-grid{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:12px;padding:4px 16px 10px;
-    margin:0 -16px;-webkit-overflow-scrolling:touch;scrollbar-width:none}
-  .ur-testi-grid::-webkit-scrollbar{display:none}
-  .ur-testi-grid figure{flex:0 0 82%;scroll-snap-align:center}
-  .ur-hint{display:block}.ur-dots{display:flex}
+  .ur-testi-grid{gap:12px}
+  .ur-testi-grid figure{flex-basis:82%}
 }
 </style>
 <style id="anim-css">
@@ -1152,10 +1151,19 @@ var elementorFrontendConfig = {"environmentMode":{"edit":false,"wpPreview":false
   function visibles(){ return [].filter.call(figs, function(f){ return f.offsetParent !== null; }); }
   function pintar(){ var v = visibles(); dots.innerHTML = v.map(function(){ return '<span></span>'; }).join('');
     activo(); sec.querySelector('.ur-hint').style.visibility = v.length > 1 ? '' : 'hidden'; }
-  function activo(){ var v = visibles(), c = grid.scrollLeft + grid.clientWidth / 2, idx = 0, best = 1e9;
+  function indiceActivo(v){ var c = grid.scrollLeft + grid.clientWidth / 2, idx = 0, best = 1e9;
     v.forEach(function(f, i){ var d = Math.abs(f.offsetLeft + f.offsetWidth / 2 - c); if (d < best){ best = d; idx = i; } });
+    return idx; }
+  function activo(){ var v = visibles(), idx = indiceActivo(v);
     [].forEach.call(dots.children, function(s, i){ s.classList.toggle('on', i === idx); }); }
+  function avanzar(){ var v = visibles(); if (v.length < 2) return;
+    var siguiente = (indiceActivo(v) + 1) % v.length, gridRect = grid.getBoundingClientRect();
+    var slideRect = v[siguiente].getBoundingClientRect();
+    var left = grid.scrollLeft + slideRect.left - gridRect.left - grid.clientLeft
+      - (grid.clientWidth - slideRect.width) / 2;
+    grid.scrollTo({left:left, behavior:'smooth'}); }
   grid.addEventListener('scroll', function(){ requestAnimationFrame(activo); });
+  window.setInterval(avanzar, 2000);
   window.addEventListener('load', function(){ setTimeout(pintar, 50); }); window.addEventListener('resize', pintar);
 })();
 </script>
