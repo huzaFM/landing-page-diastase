@@ -224,6 +224,14 @@ body.ur-preview .ur-testi.vacio-todo{display:block}
 .ur-anim video{width:100%;height:auto;display:block;border-radius:16px;box-shadow:0 4px 14px rgba(0,0,0,.15);background:#eee}
 .ur-anim figcaption{font-family:Poppins,Arial,sans-serif;font-size:12.5px;color:#6B7280;margin-top:8px;line-height:1.4}
 </style>
+<script>
+/* Acepta testimonio-N.png, .jpg o .jpeg (en ese orden); si no existe ninguno, el espacio se oculta */
+function urSigExt(img){
+  var orden = ['png','jpg','jpeg'], i = orden.indexOf(img.getAttribute('data-ext')) + 1;
+  if (i < orden.length) { img.setAttribute('data-ext', orden[i]); img.src = img.src.replace(/\.(png|jpe?g)$/, '.' + orden[i]); }
+  else { img.parentNode.classList.add('vacio'); if (window.urTestiCheck) window.urTestiCheck(); }
+}
+</script>
 </head>
 <body class="wp-singular page-template page-template-elementor_canvas page page-id-39 wp-embed-responsive wp-theme-twentytwentyfour elementor-default elementor-template-canvas elementor-kit-9 elementor-page elementor-page-39">
 <!-- PASO 1: barra fija de urgencia -->
@@ -652,26 +660,26 @@ body.ur-preview .ur-testi.vacio-todo{display:block}
   <div class="ur-in">
     <h3>Lo que dicen las mamás que ya empezaron 💛</h3>
     <!-- Para agregar un testimonio: sube el print ORIGINAL a la carpeta images con el nombre
-         testimonio-1.jpg, testimonio-2.jpg, testimonio-3.jpg o testimonio-4.jpg.
+         testimonio-1, testimonio-2, testimonio-3 o testimonio-4 (.png, .jpg o .jpeg).
          Si el print está en otro idioma, escribe la traducción dentro de <figcaption>, por ejemplo:
          <figcaption>Traducción: "..."</figcaption>
          Los espacios sin imagen no se muestran, y si no hay ninguna, la sección entera se oculta. -->
     <p class="ur-hint">Desliza para ver más →</p>
     <div class="ur-testi-grid">
       <figure class="ur-slot">
-        <img src="images/testimonio-1.jpg" alt="Testimonio de clienta 1" onerror="this.parentNode.classList.add('vacio')">
+        <img src="images/testimonio-1.png" data-ext="png" alt="Testimonio de clienta 1" onerror="urSigExt(this)">
         <figcaption></figcaption>
       </figure>
       <figure class="ur-slot">
-        <img src="images/testimonio-2.jpg" alt="Testimonio de clienta 2" onerror="this.parentNode.classList.add('vacio')">
+        <img src="images/testimonio-2.png" data-ext="png" alt="Testimonio de clienta 2" onerror="urSigExt(this)">
         <figcaption></figcaption>
       </figure>
       <figure class="ur-slot">
-        <img src="images/testimonio-3.jpg" alt="Testimonio de clienta 3" onerror="this.parentNode.classList.add('vacio')">
+        <img src="images/testimonio-3.png" data-ext="png" alt="Testimonio de clienta 3" onerror="urSigExt(this)">
         <figcaption></figcaption>
       </figure>
       <figure class="ur-slot">
-        <img src="images/testimonio-4.jpg" alt="Testimonio de clienta 4" onerror="this.parentNode.classList.add('vacio')">
+        <img src="images/testimonio-4.png" data-ext="png" alt="Testimonio de clienta 4" onerror="urSigExt(this)">
         <figcaption></figcaption>
       </figure>
     </div>
@@ -1131,9 +1139,12 @@ var elementorFrontendConfig = {"environmentMode":{"edit":false,"wpPreview":false
   if (/[?&]preview\b/.test(location.search)) document.body.classList.add('ur-preview');
   var sec = document.getElementById('testimonios'); if (!sec) return;
   var figs = sec.querySelectorAll('.ur-slot');
-  function check(){ var ok = 0; figs.forEach(function(f){ var i=f.querySelector('img');
-      if (i.complete && i.naturalWidth > 0) ok++; else if (i.complete) f.classList.add('vacio'); });
-    sec.classList.toggle('vacio-todo', ok === 0); }
+  function check(){ var ok = 0, pend = 0; figs.forEach(function(f){ var i=f.querySelector('img');
+      if (f.classList.contains('vacio')) return;
+      if (i.complete && i.naturalWidth > 0) ok++; else pend++; });
+    sec.classList.toggle('vacio-todo', ok === 0 && pend === 0);
+    if (typeof pintar === 'function') try { pintar(); } catch(e){} }
+  window.urTestiCheck = check;
   figs.forEach(function(f){ var i=f.querySelector('img'); i.addEventListener('load', check); i.addEventListener('error', check); });
   window.addEventListener('load', check); check();
   // Puntos del carrusel (solo figuras visibles)
