@@ -235,7 +235,7 @@ function urSigExt(img){
 <body class="wp-singular page-template page-template-elementor_canvas page page-id-39 wp-embed-responsive wp-theme-twentytwentyfour elementor-default elementor-template-canvas elementor-kit-9 elementor-page elementor-page-39">
 <!-- PASO 1: barra fija de urgencia -->
 <div id="ur-bar" class="ur-temp" style="display:none">
-  <div class="ur-txt"><b data-ur="barra">⏳ Tu precio especial está reservado:</b> precio especial + bonos del Plan Oro<br>termina en <span class="ur-cd" data-ur="short">--</span></div>
+  <div class="ur-txt"><b data-ur="barra">🎆 Empieza el 2027 con tu abdomen de vuelta:</b> precio especial + bonos del Plan Oro<br>termina en <span class="ur-cd" data-ur="short">--</span></div>
   <a href="#preco">¡LO QUIERO!</a>
 </div>
 
@@ -714,7 +714,7 @@ function urSigExt(img){
     <div><span data-ur="m">--</span><small>Min</small></div>
     <div><span data-ur="s">--</span><small>Seg</small></div>
   </div>
-  <p class="ur-note">Cuando el contador llegue a cero, verás el precio normal.</p>
+  <p class="ur-note">Al finalizar, el contador reinicia automáticamente y el precio especial continúa activo.</p>
 </div>
 <div class="elementor-element elementor-element-4d5b0da e-con-full e-flex e-con e-child" data-id="4d5b0da" data-element_type="container" data-settings="{" background_background":"classic"}"="">
 				<div class="elementor-element elementor-element-594748e elementor-widget elementor-widget-heading" data-id="594748e" data-element_type="widget" data-widget_type="heading.default">
@@ -1040,24 +1040,10 @@ var elementorFrontendConfig = {"environmentMode":{"edit":false,"wpPreview":false
 <script id="urgencia-js">
 /* ===================== URGENCIA =====================
    1) RESERVA POR VISITANTE: cada visitante tiene su precio especial reservado por HORAS_RESERVA
-      desde su primera visita. Cuando termina, ESA visitante ve el precio normal y el checkout normal.
-      Solo se activa si los dos enlaces de NORMAL están llenos (si no, la promesa no sería real).
-   2) VENTANAS POR FECHA (Año Nuevo, Reyes): ofertas para todas, con fecha real (hora CDMX, -06:00).
-      Durante una ventana, todas ven el precio especial, aunque su reserva ya haya terminado. */
+      desde su primera visita. Al finalizar, el contador reinicia automáticamente y el precio especial permanece activo.
+   2) El contador continúa avanzando aunque la página quede oculta o el usuario cambie de aplicación. */
 (function(){
   var HORAS_RESERVA = 16;
-  var NORMAL = {
-    basico: { precio:'US$ 14,90', link:'https://pay.hotmart.com/H105068977N?off=j5j0poa2&checkoutMode=10' },   // <- enlace de checkout Hotmart con precio normal (Básico)
-    oro:    { precio:'US$ 24,90', link:'https://pay.hotmart.com/E105103470J?off=oy37sp8e&checkoutMode=10' }    // <- enlace de checkout Hotmart con precio normal (Oro)
-  };
-  var VENTANAS = [
-    { inicio:'2026-12-30T00:00:00-06:00', fin:'2027-01-01T23:59:59-06:00',
-      barra:'🎉 Oferta de Año Nuevo:', titulo:'Oferta de Año Nuevo',
-      texto:'Este precio y los bonos del Plan Oro están disponibles solo hasta el <b>1 de enero a las 23:59 (hora CDMX)</b>.' },
-    { inicio:'2027-01-05T00:00:00-06:00', fin:'2027-01-07T23:59:59-06:00',
-      barra:'👑 Última oportunidad de enero:', titulo:'Última oportunidad: precio especial de enero',
-      texto:'Este precio y los bonos del Plan Oro están disponibles solo hasta el <b>jueves 7 de enero a las 23:59 (hora CDMX)</b>.' }
-  ];
   var CORTE_2027 = new Date('2026-12-24T00:00:00-06:00').getTime();
 
   function $$(s){ return document.querySelectorAll(s); }
@@ -1065,60 +1051,67 @@ var elementorFrontendConfig = {"environmentMode":{"edit":false,"wpPreview":false
   function setHTML(k, v){ $$('[data-ur="'+k+'"]').forEach(function(el){ el.innerHTML = v; }); }
   function pad(n){ return (n < 10 ? '0' : '') + n; }
   var now = Date.now();
-  var normalListo = !!(NORMAL.basico.link && NORMAL.oro.link);
 
   if (now >= CORTE_2027) set('motivo', 'Empieza hoy y haz que este 2027 sea el año en que vuelves a reconocerte.');
 
-  // Inicio de la reserva de esta visitante (localStorage + cookie de respaldo)
-  function leerInicio(){
-    var v = null;
-    try { v = localStorage.getItem('ur_reserva'); } catch(e){}
-    if (!v) { var m = document.cookie.match(/(?:^|; )ur_reserva=(\d+)/); if (m) v = m[1]; }
-    if (!v) {
-      v = String(now);
-      try { localStorage.setItem('ur_reserva', v); } catch(e){}
-      document.cookie = 'ur_reserva=' + v + '; max-age=' + (60*60*24*365) + '; path=/; SameSite=Lax';
+  var DURACION_RESERVA = HORAS_RESERVA * 36e5;
+  var CLAVE_ESTADO = 'ur_reserva_estado';
+  var finReserva;
+
+  function guardarEstado(){
+    try { localStorage.setItem(CLAVE_ESTADO, JSON.stringify({finReserva: finReserva})); } catch(e){}
+  }
+
+  function normalizarFinReserva(){
+    var actual = Date.now();
+    var finAnterior = finReserva;
+    if (finReserva <= actual) finReserva += (Math.floor((actual - finReserva) / DURACION_RESERVA) + 1) * DURACION_RESERVA;
+    if (finReserva !== finAnterior) guardarEstado();
+  }
+
+  function leerEstado(){
+    var estado = null;
+    try { estado = JSON.parse(localStorage.getItem(CLAVE_ESTADO)); } catch(e){}
+
+    if (estado && isFinite(estado.finReserva)) {
+      finReserva = Number(estado.finReserva);
+    } else if (estado && isFinite(estado.elapsedMs)) {
+      finReserva = Date.now() + (DURACION_RESERVA - Math.max(0, Math.min(DURACION_RESERVA, Number(estado.elapsedMs))));
+    } else {
+      var inicio = null;
+      try { inicio = localStorage.getItem('ur_reserva'); } catch(e){}
+      if (!inicio) { var m = document.cookie.match(/(?:^|; )ur_reserva=(\d+)/); if (m) inicio = m[1]; }
+
+      if (inicio) finReserva = parseInt(inicio, 10) + DURACION_RESERVA;
+      else {
+        finReserva = Date.now() + DURACION_RESERVA;
+        try { localStorage.setItem('ur_reserva', String(Date.now())); } catch(e){}
+        document.cookie = 'ur_reserva=' + Date.now() + '; max-age=' + (60*60*24*365) + '; path=/; SameSite=Lax';
+      }
     }
-    return parseInt(v, 10);
+    normalizarFinReserva();
+    guardarEstado();
   }
 
-  function precioNormal(){
-    $$('.ur-temp').forEach(function(el){ el.style.display = 'none'; });
-    document.body.classList.remove('ur-on');
-    if (!normalListo) return;
-    [['basico','2e0cf8c','a2f7d95'],['oro','f9d044e','7f090ce']].forEach(function(x){
-      var cfg = NORMAL[x[0]];
-      var t = document.querySelector('.elementor-element-' + x[1] + ' .elementor-heading-title');
-      var a = document.querySelector('.elementor-element-' + x[2] + ' a');
-      if (t) t.textContent = cfg.precio; if (a) a.href = cfg.link;
-    });
-    $$('.ur-sub, .ur-extra').forEach(function(el){ el.style.display = 'none'; });
-  }
+  leerEstado();
 
-  // Sin los enlaces de precio normal no se muestra ninguna urgencia ni precio riscado (no sería real)
-  if (!normalListo) { precioNormal(); return; }
-
-  // ¿Qué oferta aplica ahora?
-  var oferta = null;
-  for (var i = 0; i < VENTANAS.length; i++){
-    var a = new Date(VENTANAS[i].inicio).getTime(), b = new Date(VENTANAS[i].fin).getTime();
-    if (now >= a && now < b) { oferta = { fin:b, barra:VENTANAS[i].barra, titulo:VENTANAS[i].titulo, texto:VENTANAS[i].texto }; break; }
-  }
-  if (!oferta) {
-    var finReserva = leerInicio() + HORAS_RESERVA * 36e5;
-    if (now < finReserva) oferta = { fin:finReserva,
-      barra:'⏳ Tu precio especial está reservado:', titulo:'Tu precio especial está reservado',
-      texto:'Reservamos este precio y los bonos del Plan Oro <b>solo para ti durante ' + HORAS_RESERVA + ' horas</b> desde tu primera visita.' };
-  }
-  if (!oferta) { precioNormal(); return; }
+  normalizarFinReserva();
+  var oferta = { personal:true, fin:finReserva,
+    barra:'🎆 Empieza el 2027 con tu abdomen de vuelta:', titulo:'Tu precio especial está reservado',
+    texto:'Reservamos este precio y los bonos del Plan Oro <b>solo para ti durante ' + HORAS_RESERVA + ' horas</b>. La cuenta continúa aunque cierres la página o cambies de aplicación.' };
 
   $$('.ur-temp').forEach(function(el){ el.style.display = ''; });
   document.body.classList.add('ur-on');
   set('barra', oferta.barra); set('titulo', oferta.titulo); setHTML('texto', oferta.texto);
 
   function tick(){
-    var t = oferta.fin - Date.now();
-    if (t <= 0) { clearInterval(iv); precioNormal(); return; }
+    normalizarFinReserva();
+    var t = finReserva - Date.now();
+    if (t <= 0) {
+      normalizarFinReserva();
+      guardarEstado();
+      t = finReserva - Date.now();
+    }
     var hh = Math.floor(t / 36e5),                      // horas totales (sin bloque de días)
         m = Math.floor(t % 36e5 / 6e4), s = Math.floor(t % 6e4 / 1e3);
     set('h', pad(hh)); set('m', pad(m)); set('s', pad(s));
